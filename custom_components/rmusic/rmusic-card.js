@@ -39,7 +39,7 @@
 :host{display:block;--ink:var(--primary-text-color,#142238);--sub:var(--secondary-text-color,#697b91);--accent:var(--primary-color,#2667ed);--wash:color-mix(in srgb,var(--accent) 10%,transparent);--rule:var(--divider-color,#dfe7f3);font:14px/1.45 var(--primary-font-family,system-ui);color:var(--ink);font-variant-numeric:tabular-nums}
 *{box-sizing:border-box}ha-card{display:block;overflow:hidden;border-radius:var(--ha-card-border-radius,21px);background:var(--card-background-color,white);container-type:inline-size}
 header{position:relative;isolation:isolate;overflow:hidden;padding:21px;color:#fff;background:linear-gradient(125deg,#112945,#347dbe);min-height:158px;display:flex;flex-direction:column;justify-content:space-between;gap:24px}
-header>img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:62% 40%;z-index:-2}header:after{position:absolute;content:"";inset:0;background:linear-gradient(95deg,#071b39db,#112e5540),linear-gradient(transparent,#0616308a);z-index:-1}
+header>img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center;filter:blur(2.5px);transform:scale(1.06);z-index:-2}header:after{position:absolute;content:"";inset:0;background:linear-gradient(105deg,#08172eaa,transparent 85%),linear-gradient(#07172d82,transparent 43%,#051225cc);z-index:-1}
 .flex,section,footer,.gain,.adjust{display:flex;align-items:center;gap:10px}.text{flex:1;min-width:0}b,small{display:block;white-space:nowrap;text-overflow:ellipsis;overflow:hidden;text-align:left}b{font-size:15px;font-weight:600}small{color:var(--sub);font-size:12px;margin-top:3px}header small{color:#e0ecff}header b{font-size:19px}header .flex:first-child b{font-size:13px;font-weight:530}
 button{display:inline-grid;place-items:center;cursor:pointer;color:inherit;border:0;border-radius:12px;width:38px;height:38px;font:inherit;background:transparent;transition:background .2s,transform .16s;flex-shrink:0}
 button:hover{background:var(--wash)}button:active{transform:scale(.94)}button:disabled,input:disabled{opacity:.45;cursor:default}button:focus-visible{outline:2px solid var(--accent)}ha-icon{--mdc-icon-size:20px}
@@ -52,6 +52,32 @@ article{padding:14px 0;margin:0 20px}article+article,footer{border-top:1px solid
 footer{padding:9px 14px;justify-content:space-around;gap:4px}footer button,.adjust button{font-size:12px;width:auto;padding:0 10px;display:flex;gap:5px;color:var(--accent)}footer ha-icon{--mdc-icon-size:17px}.adjust{padding:10px 0 0;gap:7px;font-size:12px;flex-wrap:wrap}.adjust input{width:65px;padding:7px;border:1px solid var(--rule);background:transparent;color:inherit;border-radius:7px}.err{color:var(--error-color,#d83250);padding:0 18px 12px;font-size:13px}.empty{padding:20px}
 @container(max-width:350px){header{padding:16px}article{margin:0 13px}.gain output{min-width:60px;font-size:12px}.cover{display:none}section{gap:4px;padding:8px 9px}footer{flex-wrap:wrap}.gain button:not(:first-child){width:22px}footer button{padding:0 5px}}
 `;
+  // v1.0.0 wrote "core" automatically, including on untouched cards.
+  const backgroundMode = (value) =>
+    value === "none" || value === "artwork" ? value : "cover";
+
+  function picture(src, previous, thumbnail = false) {
+    if (!src) return null;
+    if (previous?.getAttribute("src") === src) return previous;
+    const img = new Image();
+    img.alt = "";
+    img.decoding = "async";
+    img.style.opacity = "0";
+    if (thumbnail) img.className = "cover";
+    img.onerror = () => img.remove();
+    img.onload = () => {
+      img.style.opacity = "1";
+      if (img.animate && !window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+        img.animate([{ opacity: 0 }, { opacity: 1 }], {
+          duration: 360,
+          easing: "ease-out",
+        });
+      }
+    };
+    img.src = src;
+    return img;
+  }
+
   class RMusicCard extends HTMLElement {
     static getConfigElement() {
       return document.createElement("rmusic-editor");
@@ -67,7 +93,7 @@ footer{padding:9px 14px;justify-content:space-around;gap:4px}footer button,.adju
             all.find((s) => !s.attributes.group_member) ||
             all[0]
           )?.entity_id || "",
-        background: "core",
+        background: "cover",
       };
     }
     constructor() {
@@ -180,13 +206,13 @@ footer{padding:9px 14px;justify-content:space-around;gap:4px}footer button,.adju
             .map((id) => this.h.states[id])
             .filter(Boolean)
         : [s];
-      const art = this.h.states[a.background_entity]?.attributes.entity_picture;
+      const mode = backgroundMode(this.cfg.background);
       const bg =
-        this.cfg.background === "none"
-          ? null
-          : this.cfg.background === "cover"
+        mode === "artwork"
+          ? this.h.states[a.background_entity]?.attributes.entity_picture
+          : mode === "cover"
             ? a.entity_picture
-            : art || a.entity_picture;
+            : null;
       const sig = JSON.stringify([
         s.state,
         s.entity_id,
@@ -209,7 +235,6 @@ footer{padding:9px 14px;justify-content:space-around;gap:4px}footer button,.adju
       const transport = !a.group_member;
       let body =
         "<header>" +
-        (bg ? '<img alt="" src="' + esc(bg) + '">' : "") +
         '<div class="flex">' +
         icon(a.group_output ? "speaker-multiple" : "music-circle") +
         '<b class="text">' +
@@ -225,9 +250,6 @@ footer{padding:9px 14px;justify-content:space-around;gap:4px}footer button,.adju
                 : t("空闲", "Idle"),
         ) +
         '</span></div><div class="flex">' +
-        (a.entity_picture
-          ? '<img class="cover" alt="" src="' + esc(a.entity_picture) + '">'
-          : "") +
         '<div class="text"><b>' +
         esc(a.media_title || "R-Music") +
         "</b><small>" +
@@ -366,7 +388,20 @@ footer{padding:9px 14px;justify-content:space-around;gap:4px}footer button,.adju
             )
             .join("") +
           "</footer>";
+      // Reuse decoded artwork on volume, progress and queue updates.
+      const backdrop = picture(
+        bg,
+        this.shadowRoot.querySelector("header > img"),
+      );
+      const cover = picture(
+        a.entity_picture,
+        this.shadowRoot.querySelector(".cover"),
+        true,
+      );
       wrap(body + '<div role="status" class="err" hidden></div>');
+      const header = this.shadowRoot.querySelector("header");
+      if (backdrop) header.prepend(backdrop);
+      if (cover) header.lastElementChild.prepend(cover);
       this.shadowRoot
         .querySelectorAll("input[type=range]")
         .forEach((x) => this.paint(x));
@@ -469,8 +504,14 @@ footer{padding:9px 14px;justify-content:space-around;gap:4px}footer button,.adju
             selector: {
               select: {
                 options: [
-                  { value: "core", label: zh ? "Core 主图" : "Core artwork" },
-                  { value: "cover", label: zh ? "歌曲封面" : "Album art" },
+                  {
+                    value: "cover",
+                    label: zh ? "当前歌曲封面" : "Now playing artwork",
+                  },
+                  {
+                    value: "artwork",
+                    label: zh ? "Core 主图" : "Core artwork",
+                  },
                   { value: "none", label: zh ? "纯色" : "Plain" },
                 ],
               },
@@ -479,7 +520,10 @@ footer{padding:9px 14px;justify-content:space-around;gap:4px}footer button,.adju
         ];
       }
       this.form.hass = this.h;
-      this.form.data = this.c;
+      this.form.data = {
+        ...this.c,
+        background: backgroundMode(this.c.background),
+      };
     }
   }
   customElements.define("rmusic-editor", Editor);

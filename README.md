@@ -15,10 +15,12 @@
 type: custom:rmusic-card
 entity: media_player.r_music_living_room
 name: 客厅
-background: core
+background: cover
 ```
 
-请替换成实际实体 ID。背景可选 `core`（客户端主图）、`cover`（专辑封面）或 `none`（纯色）。在支持分开更换图片的 Core 上，Web 登录背景与卡片互相独立。浏览器不需要 Core 凭证。
+请替换成实际实体 ID。顶部默认显示当前歌曲封面（`cover`），切歌自动更新，缺图时显示渐变底色。也可在卡片编辑器中选择 Core 主图（`artwork`）或纯色（`none`）。Web 登录背景单独设置，浏览器不需要 Core 凭证。
+
+从 1.0.0 升级时，旧配置 `background: core` 会自动改用歌曲封面。如需保留原图，请重新选择「Core 主图」。
 
 ## 播放与设备
 
