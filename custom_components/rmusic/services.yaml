@@ -61,5 +61,3 @@ lyrics:
     entity:
       integration: rmusic
       domain: media_player
-  response:
-    optional: false
