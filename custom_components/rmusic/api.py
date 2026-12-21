@@ -226,8 +226,12 @@ def describe(zone, device, group=None, parent=None, member=None):
     }
     rbp = device.get("bridge_protocol") or {}
     limit = member.get("volume_max", cfg.get("volume_max"))
+    # The playback zone can retain the factory name after Core renames an output.
+    source = group if master else device
+    label = ((source or {}).get("name") or "").strip()
     return dict(
         zone,
+        name=label or zone.get("name") or zone["id"],
         mode=mode,
         online=online,
         master=master,

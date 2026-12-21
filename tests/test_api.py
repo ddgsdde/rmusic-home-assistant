@@ -97,6 +97,18 @@ class RouteTests(unittest.IsolatedAsyncioTestCase):
             with self.assertRaises(ValueError):
                 api.clean_url(url)
 
+    async def test_endpoint_rename(self):
+        self.z["name"] = "ESP32 AirPlay"
+        self.dev["name"] = "次卧音响"
+        self.assertEqual("次卧音响", (await self.current())["name"])
+        self.dev["name"] = "客厅"
+        self.assertEqual("客厅", (await self.current())["name"])
+        self.dev["name"] = "  "
+        self.assertEqual("ESP32 AirPlay", (await self.current())["name"])
+        self.dev.update(kind="group", name="unrelated")
+        self.groups = [{"id":"g", "name":"全屋", "zone_id":"z"}]
+        self.assertEqual("全屋", (await self.current())["name"])
+
     async def test_hw(self):
         row = await self.current()
         self.assertEqual(0.8, row["level"])
