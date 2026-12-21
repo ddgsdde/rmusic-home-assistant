@@ -87,6 +87,14 @@ class Hub(DataUpdateCoordinator):
                                 self.async_set_updated_data(
                                     {**self.data, zid: {**z, **delta}}
                                 )
+                    elif kind in ("lyric_available", "lyric_selection", "lyric_settings"):
+                        track = payload.get("track_id") if isinstance(payload, dict) else None
+                        for player in tuple(self.entities.values()):
+                            if player.entity_id and player.media_content_id and (
+                                kind == "lyric_settings" or player.media_content_id == track
+                            ):
+                                player.lyric_revision += 1
+                                player.async_write_ha_state()
                     elif (
                         kind == "login_art"
                         and getattr(self, "background", None)

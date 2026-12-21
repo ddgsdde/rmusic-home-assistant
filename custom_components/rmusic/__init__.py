@@ -5,6 +5,7 @@ import voluptuous as vol
 from homeassistant.components import frontend
 from homeassistant.components.http import StaticPathConfig
 from homeassistant.const import Platform
+from homeassistant.core import SupportsResponse
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.service import async_register_platform_entity_service
 from homeassistant.helpers import config_validation as cv
@@ -22,6 +23,13 @@ async def async_setup(hass, config):
         [StaticPathConfig(url, str(Path(__file__).with_name("rmusic-card.js")), False)]
     )
     frontend.add_extra_js_url(hass, url + "?v=" + VERSION)
+    async_register_platform_entity_service(
+        hass, DOMAIN, "lyrics",
+        entity_domain="media_player",
+        schema={},
+        func="async_current_lyrics",
+        supports_response=SupportsResponse.ONLY,
+    )
     for name, schema in {
         "set_delay": {
             vol.Required("milliseconds"): vol.All(

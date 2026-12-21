@@ -107,6 +107,10 @@
           "description": "Liked."
         }
       }
+    },
+    "lyrics": {
+      "name": "Current lyrics",
+      "description": "Return lyrics and line timings for the current track of a player."
     }
   }
 }

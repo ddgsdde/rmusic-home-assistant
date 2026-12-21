@@ -107,6 +107,10 @@
           "description": "喜欢."
         }
       }
+    },
+    "lyrics": {
+      "name": "当前歌词",
+      "description": "读取指定音区当前歌曲的歌词和时间轴。"
     }
   }
 }

@@ -1,4 +1,4 @@
 """R-Music for Home Assistant."""
 
 DOMAIN = "rmusic"
-VERSION = "1.1.1"
+VERSION = "1.2.0"

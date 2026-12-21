@@ -26,6 +26,24 @@ background: cover
 
 从 1.0.0 升级时，旧配置 `background: core` 会自动改用歌曲封面。如需保留原图，请重新选择「Core 主图」。
 
+## 点播和歌词
+
+升级到 1.2.0 后，重启 Home Assistant 并刷新仪表盘。原播放卡可以继续使用。按需添加以下两张独立卡片，选择同一个播放实体即可联动。组合播放请选择组合实体。
+
+```yaml
+type: custom:rmusic-library-card
+entity: media_player.living_room
+```
+
+点播卡支持搜索、浏览曲库、专辑、歌手、曲风、歌单和队列。点开歌曲后再选择立即播放、下一首或加入队列。封面由 Core 提供，通过 Home Assistant 代理读取。
+
+```yaml
+type: custom:rmusic-lyrics-card
+entity: media_player.living_room
+```
+
+歌词卡按需读取所选设备的当前歌曲。带时间轴的歌词会自动跟随播放，手动滚动后点「回到当前」恢复跟随。有译文时可切换显示。纯文本可自由滚动。歌词正文不会写入实体历史。
+
 ## 播放与设备
 
 - 每个音区对应一个 `media_player`。支持播放、暂停、停止、切歌、进度、随机、循环、队列和媒体浏览。可按歌曲 ID 播放、插队或追加，音源与账号权限由 Core 决定。
@@ -54,5 +72,7 @@ data:
 ## English
 
 Install the integration through the HACS custom repository link above, restart Home Assistant and add **R-Music** under Devices & Services. Enter the Core URL, leave the token blank and verify the six digits under Core settings → Connections → External plugins within three minutes. An administrator can allow read/control access for a year, decline, block, restore or revoke it there. Older servers accept a manual token. Refresh the dashboard and add the bundled R-Music card. Each zone is a media player. Group playback is separate from per-speaker volume, mute and delay. Music stays on your existing Core and outputs.
+
+Use `custom:rmusic-library-card` for search, browsing and queue actions, and `custom:rmusic-lyrics-card` for synchronized lyrics and translations. Select the same player entity on each card. Restart Home Assistant and reload the dashboard after upgrading.
 
 [MIT License](LICENSE) · This repository contains the independent Home Assistant integration and card. R-Music Core and artwork are distributed separately.

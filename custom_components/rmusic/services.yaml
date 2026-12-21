@@ -56,3 +56,10 @@ favorite:
       required: true
       selector:
         boolean: {}
+lyrics:
+  target:
+    entity:
+      integration: rmusic
+      domain: media_player
+  response:
+    optional: false

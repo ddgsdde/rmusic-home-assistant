@@ -60,3 +60,54 @@ class PlaybackTests(IsolatedAsyncioTestCase):
         self.assertFalse(
             (await self.p.async_browse_media(media_content_id="favorites")).children
         )
+
+    async def test_library_drill_down(self):
+        self.p.read = AsyncMock(side_effect=[
+            {"items": [{"name":"Artist", "id":"local:x"}], "total":101},
+            {"items": [{"id":"a", "title":"Song", "artist":"Artist"}], "total":1},
+            {"facets":{"genre":[{"value":"r&b", "count":1}]}},
+            {"items":[], "total":0},
+        ])
+        browse = self.p.async_browse_media
+        listing = (await browse("rmusic_folder", "artists:saved:0")).as_dict()
+        self.p.read.assert_awaited_with("library/artists", view="saved", storage="owned", offset=0, limit=100)
+        row, more = listing["children"]
+        self.assertEqual(more["media_content_id"], "artists:saved:100")
+        tracks = await browse("rmusic_folder", row["media_content_id"])
+        self.p.read.assert_awaited_with("library/tracks", artist_id="local:x", storage="owned", offset=0, limit=100)
+        self.assertEqual(tracks.children[0].media_content_id, "a")
+        genres = await browse("rmusic_folder", "genres")
+        await browse("rmusic_folder", genres.children[0].media_content_id)
+        self.p.read.assert_awaited_with("library/tracks", focus='{"genre": "r&b"}', storage="owned", offset=0, limit=100)
+        self.p.api.call.assert_not_called()
+
+    async def test_browse_cover_proxy(self):
+        self.p.entity_id = "media_player.qa"
+        self.p.api.picture = AsyncMock(return_value=(b"cover", "image/jpeg"))
+        self.p.get_browse_image_url = lambda kind, token: token
+        token = self.p._thumbnail("/api/v1/covers/id")
+        self.assertEqual((None,None),await self.p.async_get_browse_image("rmusic_cover", "/settings"))
+        self.p.api.picture.assert_not_called()
+        self.assertEqual((b"cover","image/jpeg"),await self.p.async_get_browse_image("rmusic_cover", token))
+        self.p.api.picture.assert_awaited_once_with("/api/v1/covers/id")
+
+    async def test_current_lyrics(self):
+        self.assertEqual((await self.p.async_current_lyrics())["lines"], [])
+        self.p.z["track"] = {"id":"test:1"}
+        self.p.read = AsyncMock(return_value={
+            "word_timing":[{"time":2.1,"text":"Demo","words":[{}]}],
+            "offset_ms":230, "match":{"private":True}
+        })
+        doc = await self.p.async_current_lyrics()
+        self.assertEqual(doc["track_id"], "test:1")
+        self.assertEqual(doc["lines"], [{"time":2.1,"text":"Demo"}])
+        self.assertEqual(doc["offset_ms"], 230)
+        self.assertNotIn("match", doc)
+
+    async def test_cdn_artwork_always_uses_core(self):
+        self.p.z["track"] = {"id":"a","cover_url":"https://public.example/art/cover.jpg?n=1"}
+        self.p.api.picture = AsyncMock(return_value=(b"cover","image/jpeg"))
+        await self.p.async_get_media_image()
+        self.p.api.picture.assert_awaited_once_with(
+            "/api/v1/artwork/81ee3d22940aa12d86d232cb98b4c40c26bc7922bc321a726f91837be17b7d79"
+        )

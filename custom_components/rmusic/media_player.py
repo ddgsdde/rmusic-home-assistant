@@ -1,5 +1,8 @@
 """Player entities follow Core zone ownership; groups never publish master gain."""
 
+from collections import OrderedDict
+import json
+from hashlib import sha256
 from datetime import datetime, timezone
 from uuid import uuid4
 from homeassistant.components.media_player import (
@@ -50,9 +53,10 @@ async def async_setup_entry(hass, entry, async_add_entities):
     entry.async_on_unload(hub.async_add_listener(discover))
 
 
-def folder(title, ref, children=None):
+def folder(title, ref, children=None, thumbnail=None):
     return BrowseMedia(
         media_class="directory",
+        thumbnail=thumbnail,
         media_content_id=ref,
         media_content_type="rmusic_folder",
         title=title,
@@ -63,9 +67,17 @@ def folder(title, ref, children=None):
     )
 
 
-def item(track, ref=None):
+def core_cover(path):
+    # Match media_assets::register. Never pass credentials to an artwork CDN.
+    if path and path.startswith("https://"):
+        return "/api/v1/artwork/" + sha256(path.encode()).hexdigest()
+    return path
+
+
+def item(track, ref=None, thumbnail=None):
     return BrowseMedia(
         media_class="track",
+        thumbnail=thumbnail,
         media_content_id=ref or track["id"],
         media_content_type=MediaType.MUSIC,
         title=" · ".join(
@@ -77,12 +89,14 @@ def item(track, ref=None):
 
 
 class Player(CoordinatorEntity, MediaPlayerEntity):
-    _attr_has_entity_name = True
+    _attr_has_entity_name = False
     _attr_media_content_type = MediaType.MUSIC
     _attr_media_image_remotely_accessible = False
 
     def __init__(self, hub, zid):
         super().__init__(hub, context=zid)
+        self._covers = OrderedDict()
+        self.lyric_revision = 0
         self.zid = zid
         self.path = "zones/" + key(zid)
         self.api = hub.api
@@ -179,10 +193,21 @@ class Player(CoordinatorEntity, MediaPlayerEntity):
 
     @property
     def media_image_url(self):
-        return self.song.get("cover_url")
+        return core_cover(self.song.get("cover_url"))
 
     async def async_get_media_image(self):
-        return await self.api.picture(self.media_image_url)
+        path, track_id = self.media_image_url, self.media_content_id
+        image = await self.api.picture(path)
+        if image[0] or not track_id:
+            return image
+        try:
+            row = await self.api.call("library/tracks/" + key(track_id))
+        except CoreError:
+            return image
+        fallback = core_cover(row.get("cover_url"))
+        if fallback and fallback != path:
+            return await self.api.picture(fallback)
+        return image
 
     @property
     def media_position(self):
@@ -230,6 +255,7 @@ class Player(CoordinatorEntity, MediaPlayerEntity):
             return {}
         attrs = {
             "rmusic": True,
+            "lyric_revision": self.lyric_revision,
             "volume_mode": z["mode"],
             "volume_max": z["limit"],
             "group_output": z["master"],
@@ -523,11 +549,58 @@ class Player(CoordinatorEntity, MediaPlayerEntity):
         songs = await self.find(query, provider)
         await self.replace([x["id"] for x in songs if x.get("available", True)][:1])
 
+    def _thumbnail(self, path):
+        # Only proxy cover references returned by this Core, never URLs supplied by a card.
+        if not path or not self.entity_id:
+            return None
+        path = core_cover(path)
+        token = self._covers.get(path)
+        if not token:
+            token = uuid4().hex
+            self._covers[path] = token
+            if len(self._covers) > 512:
+                self._covers.popitem(last=False)
+        else:
+            self._covers.move_to_end(path)
+        return self.get_browse_image_url("rmusic_cover", token)
+
+    async def async_get_browse_image(
+        self, media_content_type, media_content_id, media_image_id=None
+    ):
+        if media_content_type == "rmusic_cover":
+            path = next((p for p, k in self._covers.items() if k == media_content_id), None)
+            if path:
+                return await self.api.picture(path)
+        return None, None
+
+    def _track(self, track, ref=None):
+        return item(track, ref, self._thumbnail(track.get("cover_url")))
+
+    async def async_current_lyrics(self):
+        # Read on demand. HA records a small revision number, never the lyrics.
+        track_id = self.media_content_id
+        if not track_id:
+            return {"track_id": None, "lines": []}
+        path = "library/tracks/" + key(track_id) + "/lyrics"
+        doc = await self.read(path)
+        lines = [
+            {"time": line["time"], "text": line["text"]}
+            for line in (doc.get("word_timing") or [])[:3000]
+            if isinstance(line.get("time"), (int, float)) and line.get("text")
+        ]
+        return {
+            "track_id": track_id,
+            "offset_ms": doc.get("offset_ms", 0),
+            "lines": lines,
+            "text": (doc.get("text") or "")[:200000] if not lines else "",
+            "translation": (doc.get("translation") or "")[:200000],
+        }
+
     async def async_search_media(self, query):
         ref = query.media_content_id or ""
         provider = ref.split(":", 2)[1] if ref.startswith("source:") else None
         return SearchMedia(
-            result=[item(t) for t in await self.find(query.search_query, provider)]
+            result=[self._track(t) for t in await self.find(query.search_query, provider)]
         )
 
     async def async_browse_media(self, media_content_type=None, media_content_id=None):
@@ -537,6 +610,10 @@ class Player(CoordinatorEntity, MediaPlayerEntity):
             dirs = [
                 ("全部音乐", "library::0"),
                 ("本地音乐", "library:local:0"),
+                ("专辑", "albums::0"),
+                ("歌手", "artists::0"),
+                ("收藏歌手", "artists:saved:0"),
+                ("曲风", "genres"),
                 ("播放队列", "queue:0"),
                 ("我的歌单", "lists"),
                 ("我喜欢", "favorites"),
@@ -556,6 +633,12 @@ class Player(CoordinatorEntity, MediaPlayerEntity):
             except HomeAssistantError:
                 pass
             children = [folder(*pair) for pair in dirs]
+        elif ref == "genres":
+            page = await self.read("library/facets", view="genres", storage="owned")
+            children = [
+                folder(f"{g['value']} · {g['count']} 首", f"genre:{g['value']}:0")
+                for g in page["facets"]["genre"]
+            ]
         elif ref == "lists":
             children = [
                 folder(p["name"], "list:" + p["id"] + ":0")
@@ -563,7 +646,7 @@ class Player(CoordinatorEntity, MediaPlayerEntity):
             ]
         elif ref in ("daily", "explore"):
             children = [
-                item(t) for t in (await self.read("recommendations/" + ref))["items"]
+                self._track(t) for t in (await self.read("recommendations/" + ref))["items"]
             ]
         else:
             if ref == "favorites":
@@ -591,6 +674,30 @@ class Player(CoordinatorEntity, MediaPlayerEntity):
                 page = await self.read(
                     "playlists/" + key(value) + "/tracks", offset=offset, limit=100
                 )
+            elif kind in ("albums", "artists"):
+                params = {"storage": "owned", "offset": offset, "limit": 100}
+                if kind == "artists" and value == "saved":
+                    params["view"] = "saved"
+                page = await self.read("library/" + kind, **params)
+                children = [
+                    folder(
+                        " · ".join(filter(None, [row.get("title") or row.get("name"), row.get("artist")])),
+                        f"{kind[:-1]}:{row['id']}:0",
+                        thumbnail=self._thumbnail(row.get("cover_url") or row.get("image_url")),
+                    )
+                    for row in page["items"]
+                ]
+                if offset + 100 < page["total"]:
+                    children.append(folder("下一页", stem + ":" + str(offset + 100)))
+                return folder("R-Music", ref, children)
+            elif kind in ("album", "artist", "genre"):
+                scope = (
+                    {"focus": json.dumps({"genre": value}, ensure_ascii=False)}
+                    if kind == "genre" else {kind + "_id": value}
+                )
+                page = await self.read(
+                    "library/tracks", storage="owned", offset=offset, limit=100, **scope
+                )
             elif kind in ("library", "source"):
                 page = await self.read(
                     "library/tracks", source=value, offset=offset, limit=100
@@ -598,7 +705,7 @@ class Player(CoordinatorEntity, MediaPlayerEntity):
             else:
                 raise HomeAssistantError("Unknown directory")
             children = [
-                item(t, stem + ":" + str(offset + i) if kind == "queue" else None)
+                self._track(t, stem + ":" + str(offset + i) if kind == "queue" else None)
                 for i, t in enumerate(page["items"])
             ]
             if offset + 100 < page["total"]:
