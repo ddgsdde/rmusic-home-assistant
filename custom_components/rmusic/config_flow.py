@@ -1,8 +1,10 @@
 """Configure one stable entry per Core."""
 
+import asyncio
+import hashlib
 import voluptuous as vol
 from homeassistant import config_entries
-from homeassistant.helpers import selector
+from homeassistant.helpers import selector, instance_id
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from .api import Core, CoreError, clean_url
 from .const import DOMAIN
@@ -18,10 +20,38 @@ class Setup(config_entries.ConfigFlow, domain=DOMAIN):
             try:
                 saved = {**data, **submitted}
                 saved["url"] = clean_url(saved["url"])
-                saved["token"] = (
-                    submitted.get("token") or data.get("token", "")
-                ).strip()
+                saved["token"] = submitted.get("token", "").strip()
                 api = Core(async_get_clientsession(self.hass), saved)
+                if not saved["token"]:
+                    installation = await instance_id.async_get(self.hass)
+                    identity = hashlib.sha256(
+                        ("rmusic/" + installation).encode()
+                    ).hexdigest()
+                    name = (
+                        self.hass.config.location_name.strip()[:48] or "Home Assistant"
+                    )
+                    try:
+                        pending = await api.call(
+                            "integrations/home-assistant/pair",
+                            "POST",
+                            {"name": name, "client": identity},
+                        )
+                    except CoreError as err:
+                        if err.status == 404:
+                            return self.async_abort(reason="old_core")
+                        raise
+                    if pending.get("state") != "pending":
+                        return self.async_abort(
+                            reason="blocked"
+                            if pending.get("state") == "blocked"
+                            else "busy"
+                        )
+                    self._pair_code = pending["code"]
+                    self._pair_target = step, saved, current
+                    self._task = self.hass.async_create_task(
+                        self._wait(api, pending["secret"])
+                    )
+                    return await self.async_step_approval()
                 info = await api.call("integrations/home-assistant")
                 uid = info["core_id"]
                 if not uid:
@@ -59,7 +89,7 @@ class Setup(config_entries.ConfigFlow, domain=DOMAIN):
         )
         schema = {
             vol.Required("url", default=values.get("url", "")): str,
-            vol.Required("token"): password,
+            vol.Optional("token"): password,
             vol.Required("verify_ssl", default=values.get("verify_ssl", True)): bool,
         }
         return self.async_show_form(
@@ -77,3 +107,36 @@ class Setup(config_entries.ConfigFlow, domain=DOMAIN):
 
     async def async_step_reauth_confirm(self, user_input=None):
         return await self.form("reauth_confirm", user_input, self._get_reauth_entry())
+
+    async def _wait(self, api, secret):
+        try:
+            async with asyncio.timeout(180):
+                while True:
+                    await asyncio.sleep(3)
+                    result = await api.call(
+                        "integrations/home-assistant/claim", "POST", {"secret": secret}
+                    )
+                    if result.get("state") != "pending":
+                        return result
+        except (TimeoutError, CoreError):
+            return {"state": "expired"}
+
+    async def async_step_approval(self, user_input=None):
+        if self._task.done():
+            return self.async_show_progress_done(next_step_id="finish")
+        return self.async_show_progress(
+            step_id="approval",
+            progress_action="waiting",
+            description_placeholders={"code": self._pair_code},
+            progress_task=self._task,
+        )
+
+    async def async_step_finish(self, user_input=None):
+        result = self._task.result()
+        state = result.get("state")
+        if state != "active" or not result.get("token"):
+            return self.async_abort(
+                reason=state if state in ("denied", "blocked") else "expired"
+            )
+        step, saved, current = self._pair_target
+        return await self.form(step, {**saved, "token": result["token"]}, current)

@@ -1,5 +1,7 @@
 # R-Music for Home Assistant
 
+![R-Music](custom_components/rmusic/brand/logo.png)
+
 把 [R-Music](https://github.com/ddgsdde/Rmusic-Public) 的播放音区、家庭音箱和多房间组合接入 Home Assistant。集成与仪表盘卡片一次安装，播放与同步仍由 Core 负责。
 
 [**用 HACS 一键添加**](https://my.home-assistant.io/redirect/hacs_repository/?owner=ddgsdde&repository=rmusic-home-assistant&category=integration) · [下载 ZIP](https://github.com/ddgsdde/rmusic-home-assistant/releases/latest/download/rmusic-home-assistant.zip) · [反馈问题](https://github.com/ddgsdde/rmusic-home-assistant/issues)
@@ -7,9 +9,11 @@
 ## 安装
 
 1. 使用 Home Assistant 2025.12 或更高版本。在 HACS 中打开上方链接，确认添加自定义集成仓库，下载后重启 Home Assistant。也可将 ZIP 解压到 HA 配置目录，确认存在 `custom_components/rmusic/manifest.json`。两种方式任选一种。
-2. 在 R-Music Web 的 Core 设置 → 连接与访问 → Home Assistant 创建专用凭证，只授予读取与控制权限。请使用 HA 能访问的 Core 地址，跨网络时启用 HTTPS 并验证证书。
-3. 在 HA 设置 → 设备与服务 → 添加集成中选择 **R-Music**，填入地址和凭证。凭证保存在 HA 配置条目中，保管好 HA 备份。更换凭证后可以重新配置。
+2. 在 HA 的「设置 → 设备与服务 → 添加集成」选择 **R-Music**。填写 HA 能访问的 Core 地址，手动凭证留空。跨网络时启用 HTTPS 并验证证书。
+3. 在 Mac、安卓或 Web 使用管理员账号打开「Core 设置 → 连接与访问 → 外部连接插件」，核对实例、来源和六位码，3 分钟内选择「允许」。集成会自动连接。旧 Core 仍可填写手动凭证。
 4. 刷新浏览器，在仪表盘添加 **R-Music** 卡片，选择音区。卡片自动加载，无需另装前端插件。若一键链接无法打开，可在 HACS 自定义仓库中填写 `https://github.com/ddgsdde/rmusic-home-assistant`，类型选「集成」。
+
+新授权仅允许读取与播放控制，有效期 365 天，可在同一页面撤销。「拒绝」结束本次请求，「拒绝并不再提醒」会屏蔽该实例，恢复后须重新发起。授权凭证保存在 HA 配置条目中，请妥善保管备份。
 
 ```yaml
 type: custom:rmusic-card
@@ -49,6 +53,6 @@ data:
 
 ## English
 
-Install the integration through the HACS custom repository link above, restart Home Assistant and add **R-Music** under Devices & Services. Enter the Core URL and a dedicated read/control token. Refresh the dashboard and add the bundled R-Music card. Each zone is a media player. Group playback is separate from per-speaker volume, mute and delay. Music stays on your existing Core and outputs.
+Install the integration through the HACS custom repository link above, restart Home Assistant and add **R-Music** under Devices & Services. Enter the Core URL, leave the token blank and verify the six digits under Core settings → Connections → External plugins within three minutes. An administrator can allow read/control access for a year, decline, block, restore or revoke it there. Older servers accept a manual token. Refresh the dashboard and add the bundled R-Music card. Each zone is a media player. Group playback is separate from per-speaker volume, mute and delay. Music stays on your existing Core and outputs.
 
 [MIT License](LICENSE) · This repository contains the independent Home Assistant integration and card. R-Music Core and artwork are distributed separately.

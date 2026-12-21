@@ -3,28 +3,28 @@
     "step": {
       "user": {
         "title": "Connect to R-Music",
-        "description": "Use a dedicated read and control token from Core settings.",
+        "description": "Enter the Core URL, then approve in R-Music under Core settings → Connections → External plugins. For older Core versions use a dedicated token.",
         "data": {
           "url": "Core URL",
-          "token": "Access token",
+          "token": "Manual access token (optional)",
           "verify_ssl": "Verify HTTPS certificate"
         }
       },
       "reauth_confirm": {
         "title": "Connect to R-Music",
-        "description": "Use a dedicated read and control token from Core settings.",
+        "description": "Enter the Core URL, then approve in R-Music under Core settings → Connections → External plugins. For older Core versions use a dedicated token.",
         "data": {
           "url": "Core URL",
-          "token": "Access token",
+          "token": "Manual access token (optional)",
           "verify_ssl": "Verify HTTPS certificate"
         }
       },
       "reconfigure": {
         "title": "Connect to R-Music",
-        "description": "Use a dedicated read and control token from Core settings.",
+        "description": "Enter the Core URL, then approve in R-Music under Core settings → Connections → External plugins. For older Core versions use a dedicated token.",
         "data": {
           "url": "Core URL",
-          "token": "Access token",
+          "token": "Manual access token (optional)",
           "verify_ssl": "Verify HTTPS certificate"
         }
       }
@@ -38,7 +38,15 @@
       "already_configured": "Already configured",
       "wrong_core": "Core identity changed",
       "reauth_successful": "Token updated",
-      "reconfigure_successful": "Connection updated"
+      "reconfigure_successful": "Connection updated",
+      "blocked": "Restore this installation in Core settings before retrying",
+      "denied": "Request declined",
+      "expired": "Request expired or interrupted. Please retry",
+      "busy": "A request is already pending or the request limit was reached. Retry in 3 minutes",
+      "old_core": "Update Core or enter a manual token"
+    },
+    "progress": {
+      "waiting": "Match **{code}** in R-Music under Core settings → Connections → External plugins and approve within 3 minutes."
     }
   },
   "services": {

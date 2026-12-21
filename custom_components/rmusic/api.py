@@ -38,7 +38,8 @@ class Core:
         self.session = session
         self.base = clean_url(data["url"])
         self.ssl = data.get("verify_ssl", True)
-        self.headers = {"Authorization": "Bearer " + data["token"].strip()}
+        token = data.get("token", "").strip()
+        self.headers = {"Authorization": "Bearer " + token} if token else {}
 
     async def call(self, path, verb="GET", body=None, **query):
         try:

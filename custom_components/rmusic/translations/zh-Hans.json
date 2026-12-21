@@ -3,28 +3,28 @@
     "step": {
       "user": {
         "title": "连接 R-Music",
-        "description": "在 Core 设置中创建只含 read 和 control 的凭证。地址示例 https://music.example.com",
+        "description": "输入 Core 地址后，在 R-Music 的「Core 设置 → 连接与访问 → 外部连接插件」核对请求。旧版 Core 可填写专用凭证。",
         "data": {
           "url": "Core 地址",
-          "token": "访问凭证",
+          "token": "手动凭证（可选）",
           "verify_ssl": "验证 HTTPS 证书"
         }
       },
       "reauth_confirm": {
         "title": "连接 R-Music",
-        "description": "在 Core 设置中创建只含 read 和 control 的凭证。地址示例 https://music.example.com",
+        "description": "输入 Core 地址后，在 R-Music 的「Core 设置 → 连接与访问 → 外部连接插件」核对请求。旧版 Core 可填写专用凭证。",
         "data": {
           "url": "Core 地址",
-          "token": "访问凭证",
+          "token": "手动凭证（可选）",
           "verify_ssl": "验证 HTTPS 证书"
         }
       },
       "reconfigure": {
         "title": "连接 R-Music",
-        "description": "在 Core 设置中创建只含 read 和 control 的凭证。地址示例 https://music.example.com",
+        "description": "输入 Core 地址后，在 R-Music 的「Core 设置 → 连接与访问 → 外部连接插件」核对请求。旧版 Core 可填写专用凭证。",
         "data": {
           "url": "Core 地址",
-          "token": "访问凭证",
+          "token": "手动凭证（可选）",
           "verify_ssl": "验证 HTTPS 证书"
         }
       }
@@ -38,7 +38,15 @@
       "already_configured": "此 Core 已添加",
       "wrong_core": "Core 身份与原连接不符",
       "reauth_successful": "凭证已更新",
-      "reconfigure_successful": "连接已更新"
+      "reconfigure_successful": "连接已更新",
+      "blocked": "此实例已设为不再提醒，请在 Core 设置恢复后重试",
+      "denied": "管理员已拒绝本次连接",
+      "expired": "请求已过期或连接中断，请重新添加",
+      "busy": "已有请求或申请过于频繁，请在 3 分钟后重试",
+      "old_core": "请更新 Core，或使用手动凭证连接"
+    },
+    "progress": {
+      "waiting": "核对码 **{code}**。请在 3 分钟内打开 R-Music 的「Core 设置 → 连接与访问 → 外部连接插件」，核对一致后选择授权。"
     }
   },
   "services": {
