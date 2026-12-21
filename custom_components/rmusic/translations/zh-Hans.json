@@ -1,0 +1,104 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "连接 R-Music",
+        "description": "在 Core 设置中创建只含 read 和 control 的凭证。地址示例 https://music.example.com",
+        "data": {
+          "url": "Core 地址",
+          "token": "访问凭证",
+          "verify_ssl": "验证 HTTPS 证书"
+        }
+      },
+      "reauth_confirm": {
+        "title": "连接 R-Music",
+        "description": "在 Core 设置中创建只含 read 和 control 的凭证。地址示例 https://music.example.com",
+        "data": {
+          "url": "Core 地址",
+          "token": "访问凭证",
+          "verify_ssl": "验证 HTTPS 证书"
+        }
+      },
+      "reconfigure": {
+        "title": "连接 R-Music",
+        "description": "在 Core 设置中创建只含 read 和 control 的凭证。地址示例 https://music.example.com",
+        "data": {
+          "url": "Core 地址",
+          "token": "访问凭证",
+          "verify_ssl": "验证 HTTPS 证书"
+        }
+      }
+    },
+    "error": {
+      "invalid_url": "请填写有效的 Core 地址",
+      "invalid_auth": "请检查凭证及读取和控制权限",
+      "cannot_connect": "无法连接 Core"
+    },
+    "abort": {
+      "already_configured": "此 Core 已添加",
+      "wrong_core": "Core 身份与原连接不符",
+      "reauth_successful": "凭证已更新",
+      "reconfigure_successful": "连接已更新"
+    }
+  },
+  "services": {
+    "set_delay": {
+      "name": "延迟校正",
+      "description": "为组合成员设置毫秒偏移，下次起播生效。",
+      "fields": {
+        "milliseconds": {
+          "name": "毫秒",
+          "description": "毫秒."
+        }
+      }
+    },
+    "set_step": {
+      "name": "硬件音量档位",
+      "description": "采用设备上报的档位范围。",
+      "fields": {
+        "step": {
+          "name": "档位",
+          "description": "档位."
+        }
+      }
+    },
+    "play_collection": {
+      "name": "播放歌单或推荐",
+      "description": "用所选内容替换播放队列。",
+      "fields": {
+        "collection": {
+          "name": "内容",
+          "description": "内容."
+        },
+        "playlist_id": {
+          "name": "歌单 ID",
+          "description": "歌单 ID."
+        }
+      }
+    },
+    "search_and_play": {
+      "name": "搜索并播放",
+      "description": "播放首个匹配项。留空音源时搜索曲库。",
+      "fields": {
+        "query": {
+          "name": "关键词",
+          "description": "关键词."
+        },
+        "provider": {
+          "name": "音源 ID",
+          "description": "音源 ID."
+        }
+      }
+    },
+    "favorite": {
+      "name": "收藏当前歌曲",
+      "description": "在我喜欢中添加或移除此曲。",
+      "fields": {
+        "liked": {
+          "name": "喜欢",
+          "description": "喜欢."
+        }
+      }
+    }
+  }
+}

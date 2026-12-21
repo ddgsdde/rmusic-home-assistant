@@ -1,0 +1,104 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Connect to R-Music",
+        "description": "Use a dedicated read and control token from Core settings. Example https://music.example.com",
+        "data": {
+          "url": "Core URL",
+          "token": "Access token",
+          "verify_ssl": "Verify HTTPS certificate"
+        }
+      },
+      "reauth_confirm": {
+        "title": "Connect to R-Music",
+        "description": "Use a dedicated read and control token from Core settings. Example https://music.example.com",
+        "data": {
+          "url": "Core URL",
+          "token": "Access token",
+          "verify_ssl": "Verify HTTPS certificate"
+        }
+      },
+      "reconfigure": {
+        "title": "Connect to R-Music",
+        "description": "Use a dedicated read and control token from Core settings. Example https://music.example.com",
+        "data": {
+          "url": "Core URL",
+          "token": "Access token",
+          "verify_ssl": "Verify HTTPS certificate"
+        }
+      }
+    },
+    "error": {
+      "invalid_url": "Invalid Core URL",
+      "invalid_auth": "Check token and read/control permissions",
+      "cannot_connect": "Unable to connect"
+    },
+    "abort": {
+      "already_configured": "Already configured",
+      "wrong_core": "Core identity changed",
+      "reauth_successful": "Token updated",
+      "reconfigure_successful": "Connection updated"
+    }
+  },
+  "services": {
+    "set_delay": {
+      "name": "Adjust delay",
+      "description": "Set a member delay in ms for the next start.",
+      "fields": {
+        "milliseconds": {
+          "name": "Milliseconds",
+          "description": "Milliseconds."
+        }
+      }
+    },
+    "set_step": {
+      "name": "Set hardware step",
+      "description": "Use the step range reported by the device.",
+      "fields": {
+        "step": {
+          "name": "Step",
+          "description": "Step."
+        }
+      }
+    },
+    "play_collection": {
+      "name": "Play a collection",
+      "description": "Replace the current queue.",
+      "fields": {
+        "collection": {
+          "name": "Collection",
+          "description": "Collection."
+        },
+        "playlist_id": {
+          "name": "Playlist ID",
+          "description": "Playlist ID."
+        }
+      }
+    },
+    "search_and_play": {
+      "name": "Search and play",
+      "description": "Play the first match. Leave provider empty to use the library.",
+      "fields": {
+        "query": {
+          "name": "Query",
+          "description": "Query."
+        },
+        "provider": {
+          "name": "Provider ID",
+          "description": "Provider ID."
+        }
+      }
+    },
+    "favorite": {
+      "name": "Favorite current track",
+      "description": "Add or remove from favorites.",
+      "fields": {
+        "liked": {
+          "name": "Liked",
+          "description": "Liked."
+        }
+      }
+    }
+  }
+}

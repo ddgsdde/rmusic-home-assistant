@@ -1,0 +1,52 @@
+# R-Music for Home Assistant
+
+把 [R-Music](https://github.com/ddgsdde/Rmusic-Public) 的播放音区、家庭音箱和多房间组合接入 Home Assistant。集成与仪表盘卡片一次安装，播放与同步仍由 Core 负责。
+
+[**用 HACS 一键添加**](https://my.home-assistant.io/redirect/hacs_repository/?owner=ddgsdde&repository=rmusic-home-assistant&category=integration) · [下载 ZIP](https://github.com/ddgsdde/rmusic-home-assistant/releases/latest/download/rmusic-home-assistant.zip) · [反馈问题](https://github.com/ddgsdde/rmusic-home-assistant/issues)
+
+## 安装
+
+1. 使用 Home Assistant 2025.12 或更高版本。在 HACS 中打开上方链接，确认添加自定义集成仓库，下载后重启 Home Assistant。也可将 ZIP 解压到 HA 配置目录，确认存在 `custom_components/rmusic/manifest.json`。两种方式任选一种。
+2. 在 R-Music Web 的 Core 设置 → 连接与访问 → Home Assistant 创建专用凭证，只授予读取与控制权限。请使用 HA 能访问的 Core 地址，跨网络时启用 HTTPS 并验证证书。
+3. 在 HA 设置 → 设备与服务 → 添加集成中选择 **R-Music**，填入地址和凭证。凭证保存在 HA 配置条目中，保管好 HA 备份。更换凭证后可以重新配置。
+4. 刷新浏览器，在仪表盘添加 **R-Music** 卡片，选择音区。卡片自动加载，无需另装前端插件。若一键链接无法打开，可在 HACS 自定义仓库中填写 `https://github.com/ddgsdde/rmusic-home-assistant`，类型选「集成」。
+
+```yaml
+type: custom:rmusic-card
+entity: media_player.r_music_living_room
+name: 客厅
+background: core
+```
+
+请替换成实际实体 ID。背景可选 `core`（客户端主图）、`cover`（专辑封面）或 `none`（纯色）。在支持分开更换图片的 Core 上，Web 登录背景与卡片互相独立。浏览器不需要 Core 凭证。
+
+## 播放与设备
+
+- 每个音区对应一个 `media_player`。支持播放、暂停、停止、切歌、进度、随机、循环、队列和媒体浏览。可按歌曲 ID 播放、插队或追加，音源与账号权限由 Core 决定。
+- 在支持同步的电脑和嵌入式网桥上使用 `media_player.join` 创建或扩展 2–4 个输出的组合。以发起音区为播放来源，组合为独立实体。用 `media_player.unjoin` 移出成员，选择组合或两成员中的任意一个会拆分组合。
+- 组合实体控制播放，成员实体独立控制音量、静音及延迟。没有总音量。硬件模式仅控制设备，软件模式仅调整音区，固定或离线时禁用调节。设备重连后以实际回报为准。硬件档位从 0 开始，支持时显示 dB、网络往返时间和设备状态。
+- 音频格式、采样率及位深取自曲目。设备未上报的遥测不会补造。集成不转发音频，不接管 DSP，不提供任意 URL 或 TTS 播放。
+
+## 自动化
+
+```yaml
+action: rmusic.play_collection
+target:
+  entity_id: media_player.r_music_living_room
+data:
+  collection: daily
+```
+
+| 动作 | 参数 |
+| --- | --- |
+| `rmusic.play_collection` | `collection` 可选 daily、explore、favorites 或 playlist，最后一项需 `playlist_id`。播放会替换当前队列。 |
+| `rmusic.search_and_play` | `query` 为关键词，可选 `provider` 音源 ID。播放首个可用结果。 |
+| `rmusic.favorite` | `liked` 为 true 或 false，收藏或取消收藏当前曲目。 |
+| `rmusic.set_step` | `step` 为硬件档位，最大值为设备报告的档位数减一。 |
+| `rmusic.set_delay` | 目标为组合成员，`milliseconds` 范围为 −500 至 +500，下一次起播生效。 |
+
+## English
+
+Install the integration through the HACS custom repository link above, restart Home Assistant and add **R-Music** under Devices & Services. Enter the Core URL and a dedicated read/control token. Refresh the dashboard and add the bundled R-Music card. Each zone is a media player. Group playback is separate from per-speaker volume, mute and delay. Music stays on your existing Core and outputs.
+
+[MIT License](LICENSE) · This repository contains the independent Home Assistant integration and card. R-Music Core and artwork are distributed separately.

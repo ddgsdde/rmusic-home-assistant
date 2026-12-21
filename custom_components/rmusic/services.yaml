@@ -1,0 +1,58 @@
+set_delay:
+  target:
+    entity:
+      integration: rmusic
+      domain: media_player
+  fields:
+    milliseconds:
+      required: true
+      selector:
+        number: {min: -500, max: 500, step: 1, mode: box}
+set_step:
+  target:
+    entity:
+      integration: rmusic
+      domain: media_player
+  fields:
+    step:
+      required: true
+      selector:
+        number: {min: 0, step: 1, mode: box}
+play_collection:
+  target:
+    entity:
+      integration: rmusic
+      domain: media_player
+  fields:
+    collection:
+      required: true
+      selector:
+        select: {options: [daily, explore, favorites, playlist]}
+    playlist_id:
+      required: false
+      selector:
+        text: {}
+search_and_play:
+  target:
+    entity:
+      integration: rmusic
+      domain: media_player
+  fields:
+    query:
+      required: true
+      selector:
+        text: {}
+    provider:
+      required: false
+      selector:
+        text: {}
+favorite:
+  target:
+    entity:
+      integration: rmusic
+      domain: media_player
+  fields:
+    liked:
+      required: true
+      selector:
+        boolean: {}
