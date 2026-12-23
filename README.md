@@ -28,7 +28,7 @@ background: cover
 
 ## 点播和歌词
 
-升级到 1.2.1 后，重启 Home Assistant 并刷新仪表盘。原播放卡可以继续使用。按需添加以下两张独立卡片，选择同一个播放实体即可联动。组合播放请选择组合实体。
+升级到 1.3.0 后，重启 Home Assistant 并刷新仪表盘。已有卡片无需重新配置。按需添加以下两张独立卡片，选择同一个播放实体即可联动。组合播放请选择组合实体。
 
 ```yaml
 type: custom:rmusic-library-card
@@ -42,7 +42,7 @@ type: custom:rmusic-lyrics-card
 entity: media_player.living_room
 ```
 
-歌词卡按需读取所选设备的当前歌曲。带时间轴的歌词会自动跟随播放，手动滚动后点「回到当前」恢复跟随。有译文时可切换显示。纯文本可自由滚动。歌词正文不会写入实体历史。
+歌词卡按需读取当前歌曲。Core 提供逐字时间或增强 LRC 时，高亮按每个字词的实际时长匀速扫过，换行也匀速滚动。只有行时间的歌词逐行跟随，纯文本可自由滚动。支持切换译文，手动翻看后点「回到当前」恢复跟随。动画在浏览器内完成，卡片不可见时停止绘制，歌词正文不会写入实体历史。
 
 ## 播放与设备
 
@@ -74,5 +74,7 @@ data:
 Install the integration through the HACS custom repository link above, restart Home Assistant and add **R-Music** under Devices & Services. Enter the Core URL, leave the token blank and verify the six digits under Core settings → Connections → External plugins within three minutes. An administrator can allow read/control access for a year, decline, block, restore or revoke it there. Older servers accept a manual token. Refresh the dashboard and add the bundled R-Music card. Each zone is a media player. Group playback is separate from per-speaker volume, mute and delay. Music stays on your existing Core and outputs.
 
 Use `custom:rmusic-library-card` for search, browsing and queue actions, and `custom:rmusic-lyrics-card` for synchronized lyrics and translations. Select the same player entity on each card. Restart Home Assistant and reload the dashboard after upgrading.
+
+The lyrics card uses Core word timestamps or enhanced LRC for a linear highlight and scrolls at a constant speed between lines. Line-only lyrics follow line timestamps. Animation runs in the browser and stops when the card is hidden.
 
 [MIT License](LICENSE) · This repository contains the independent Home Assistant integration and card. R-Music Core and artwork are distributed separately.

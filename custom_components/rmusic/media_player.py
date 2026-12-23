@@ -88,6 +88,43 @@ def item(track, ref=None, thumbnail=None):
     )
 
 
+def lyric_lines(timing):
+    """Pass only display fields. Bad word timing must not hide a readable line."""
+    if not isinstance(timing, list):
+        return []
+    rows = []
+    remaining = 12_000
+    for line in timing[:3000]:
+        if not isinstance(line, dict):
+            continue
+        at, text = line.get("time"), line.get("text")
+        if (type(at) not in (int, float) or not 0 <= at <= 86400
+                or not isinstance(text, str) or not text.strip()):
+            continue
+        row = {"time": at, "text": text}
+        rows.append(row)
+        words = line.get("words")
+        if not isinstance(words, list) or not 0 < len(words) <= min(500, remaining):
+            continue
+        clean = []
+        previous = at
+        for word in words:
+            if not isinstance(word, dict):
+                break
+            start, duration, part = word.get("time"), word.get("duration"), word.get("text")
+            if (type(start) not in (int, float) or type(duration) not in (int, float)
+                    or not previous <= start <= 86400 or not 0 <= duration <= 86400 - start
+                    or not isinstance(part, str) or not part):
+                break
+            clean.append({"time": start, "duration": duration, "text": part})
+            previous = start
+        else:
+            if "".join(w["text"] for w in clean).strip() == text.strip():
+                row["words"] = clean
+                remaining -= len(clean)
+    return rows
+
+
 class Player(CoordinatorEntity, MediaPlayerEntity):
     _attr_has_entity_name = False
     _attr_media_content_type = MediaType.MUSIC
@@ -583,17 +620,17 @@ class Player(CoordinatorEntity, MediaPlayerEntity):
             return {"track_id": None, "lines": []}
         path = "library/tracks/" + key(track_id) + "/lyrics"
         doc = await self.read(path)
-        lines = [
-            {"time": line["time"], "text": line["text"]}
-            for line in (doc.get("word_timing") or [])[:3000]
-            if isinstance(line.get("time"), (int, float)) and line.get("text")
-        ]
+        translation = doc.get("translation") or next(
+            (entry["text"] for entry in doc.get("translations") or []
+             if isinstance(entry, dict) and entry.get("text")), ""
+        )
         return {
             "track_id": track_id,
             "offset_ms": doc.get("offset_ms", 0),
-            "lines": lines,
-            "text": (doc.get("text") or "")[:200000] if not lines else "",
-            "translation": (doc.get("translation") or "")[:200000],
+            "lines": lyric_lines(doc.get("word_timing")),
+            # Partially timed documents still need the other lines and inline LRC markers.
+            "text": (doc.get("text") or "")[:200000],
+            "translation": translation[:200000],
         }
 
     async def async_search_media(self, query):

@@ -104,6 +104,37 @@ class PlaybackTests(IsolatedAsyncioTestCase):
         self.assertEqual(doc["offset_ms"], 230)
         self.assertNotIn("match", doc)
 
+    async def test_word_lyrics_keep_timing_and_only_public_fields(self):
+        self.p.z["track"] = {"id": "test:1"}
+        word = {"time": 2.1, "duration": 0.36, "text": "夜"}
+        self.p.read = AsyncMock(return_value={
+            "word_timing": [
+                {"time": 2.1, "text": "夜", "words": [{**word, "internal": True}]},
+                {"time": 3.0, "text": "风", "words": [{**word, "duration": -1}]},
+                None,
+            ],
+            "text": "[00:02.10]夜\n[00:03.00]风\n[00:04.00]雨",
+            "translations": [{"text": "[00:02.10]Night"}],
+        })
+        doc = await self.p.async_current_lyrics()
+        self.assertEqual(doc["lines"][0]["words"], [word])
+        self.assertEqual(doc["lines"][1], {"time": 3.0, "text": "风"})
+        self.assertIn("雨", doc["text"])
+        self.assertEqual(doc["translation"], "[00:02.10]Night")
+        self.p.z.update(mode="fixed", limit=100, master=False, endpoint_id="e",
+                        bridge=None, rtt=None, delay=0, detail={}, telemetry={})
+        self.assertNotIn("words", self.p.extra_state_attributes)
+
+    async def test_small_seek_is_published_without_sending_every_tick(self):
+        from custom_components.rmusic.coordinator import progress_changed
+
+        zone = {"position": 37.0, "updated_at": 1_800_000_000_000, "status": "playing"}
+        tick = {"position": 38.02, "updated_at": zone["updated_at"] + 1000}
+        self.assertFalse(progress_changed(zone, tick))
+        self.assertTrue(progress_changed(zone, {**tick, "position": 36.0}))
+        self.assertTrue(progress_changed(zone, {**tick, "status": "paused"}))
+        self.assertTrue(progress_changed(zone, {"position": 45.0}))
+
     async def test_cdn_artwork_always_uses_core(self):
         self.p.z["track"] = {"id":"a","cover_url":"https://public.example/art/cover.jpg?n=1"}
         self.p.api.picture = AsyncMock(return_value=(b"cover","image/jpeg"))

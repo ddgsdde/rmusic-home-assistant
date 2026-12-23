@@ -795,21 +795,77 @@ footer{min-height:56px;flex-wrap:nowrap}
     type:"rmusic-library-card", name:"R-Music · 曲库点播",
     description:"选歌、浏览专辑与歌单 / Browse and queue music", preview:true
   });
+  // Enhanced LRC can supply its own per-word clock, including a final end marker.
   function parseLines(text) {
     const rows = [], plain = [];
+    const seconds = stamp => Number(stamp[1])*60 + Number(stamp[2].replace(":","."));
     let offset=0;
     for(const raw of String(text || "").split(/\r?\n/)){
       const shift = raw.match(/\[offset:([+-]?\d+)\]/i);
       if(shift){ offset=Number(shift[1])/1000;continue; }
-      const stamps=[...raw.matchAll(/\[(\d+):(\d+(?:[.:]\d+)?)\]/g)];
-      const value=raw.replace(/\[\d+:\d+(?:[.:]\d+)?\]|<\d+:\d+(?:[.:]\d+)?>/g,"").trim();
+      const stamps=[...raw.matchAll(/\[(\d+):(\d+(?:[.:]\d+)?)\]/g)].map(seconds).filter(Number.isFinite);
+      const body=raw.replace(/\[\d+:\d+(?:[.:]\d+)?\]/g,"").trim();
+      const markers=[...body.matchAll(/<(\d+):(\d+(?:[.:]\d+)?)>/g)];
+      const value=body.replace(/<\d+:\d+(?:[.:]\d+)?>/g,"").trim();
       if(!value || /^\[(ar|ti|al|by|length|re|ve|au):/i.test(value))continue;
-      if(!stamps.length)plain.push({time:null,text:value});
-      for(const stamp of stamps)rows.push({time:Number(stamp[1])*60+Number(stamp[2].replace(":",".")),text:value});
+      if(!stamps.length){plain.push({time:null,text:value});continue;}
+      const ticks=markers.map((mark,i)=>({
+        time:seconds(mark), text:body.slice(mark.index+mark[0].length,markers[i+1]?.index)
+      }));
+      const enhanced=ticks.length>0 && ticks.length<=501 &&
+        ticks.every((w,i)=>Number.isFinite(w.time)&&(!i||w.time>=ticks[i-1].time)) &&
+        ticks.map(w=>w.text).join("").trim()===value;
+      for(const time of stamps){
+        const row={time,text:value};
+        if(enhanced){
+          row.words=ticks.map((w,i)=>({
+            text:w.text,time:w.time+time-stamps[0],duration:Math.max(0,(ticks[i+1]?.time??w.time)-w.time)
+          })).filter(w=>w.text);
+        }
+        rows.push(row);
+      }
     }
     if(!rows.length)return plain;
-    return rows.map(row=>({...row,time:row.time+offset})).sort((a,b)=>a.time-b.time);
+    const grouped=[];
+    for(const row of rows.sort((a,b)=>a.time-b.time)){
+      row.time+=offset;
+      row.words?.forEach(word=>word.time+=offset);
+      const prev=grouped.at(-1);
+      if(prev && prev.time===row.time)prev.sub=row.text;
+      else grouped.push(row);
+    }
+    return grouped;
   }
+
+  function lyricRows(doc){
+    const text=parseLines(doc.text), translations=parseLines(doc.translation);
+    const timed=(doc.lines||[]).filter(r=>Number.isFinite(r?.time)&&typeof r.text==="string"&&r.text.trim())
+      .sort((a,b)=>a.time-b.time);
+    // Core can supply timing for only some verses. Keep the complete LRC as the base.
+    const rows=text[0]?.time!=null || !timed.length ? text : timed;
+    let ti=0,si=0;
+    return rows.map((row,i)=>{
+      const line={time:row.time,text:row.text.trim(),words:row.words,sub:row.sub};
+      if(row.time==null){
+        line.sub=translations[i]?.text;
+        return line;
+      }
+      while(ti<timed.length && timed[ti].time<row.time-.08)ti++;
+      for(let k=ti;k<timed.length && timed[k].time<=row.time+.08;k++){
+        if(timed[k].text.trim()===line.text && timed[k].words?.length){
+          line.words=timed[k].words;
+          break;
+        }
+      }
+      while(si+1<translations.length && translations[si+1].time<=row.time)si++;
+      const match=translations.slice(si,si+2).filter(r=>r.time!=null)
+        .sort((a,b)=>Math.abs(a.time-row.time)-Math.abs(b.time-row.time))[0];
+      if(match && Math.abs(match.time-row.time)<=.08)line.sub=match.text;
+      else if(translations.length===rows.length && translations[i]?.time==null)line.sub=translations[i]?.text;
+      return line;
+    });
+  }
+
   const lyricsStyle = `
   .lyric{position:relative;isolation:isolate;height:408px;display:flex;flex-direction:column;background:linear-gradient(145deg,#27496d,#172642);color:#fff}
   .lyric>img,.lyric::after{position:absolute;z-index:-2;inset:0;width:100%;height:100%;object-fit:cover;filter:blur(23px);transform:scale(1.25)}
@@ -819,12 +875,21 @@ footer{min-height:56px;flex-wrap:nowrap}
   .lyric .now b{font-size:16px}
   .lyric small{color:#ffffffb8}
   .lyric .now button{background:#ffffff1a;border-radius:50%;width:36px;height:36px}
-  .verses{flex:1;min-height:0;overflow:auto;scrollbar-width:none;overscroll-behavior:contain;position:relative;padding:125px 22px;mask-image:linear-gradient(transparent,#000 17%,#000 82%,transparent)}
+  .verses{flex:1;min-height:0;overflow:auto;scrollbar-width:none;overscroll-behavior:contain;overflow-anchor:none;position:relative;padding:136px 22px;mask-image:linear-gradient(transparent,#000 17%,#000 82%,transparent)}
   .verses.plain{padding:30px 22px}
-  .verses p{color:#ffffff92;font-weight:600;font-size:clamp(17px,5.2cqi,22px);line-height:1.45;padding:10px 0;margin:0;transition:color .32s,transform .36s;transform-origin:left;overflow-wrap:anywhere}
+  .verses p{color:#ffffff92;font-weight:600;font-size:clamp(17px,5.2cqi,22px);line-height:1.45;padding:10px 0;margin:0;transition:color .24s linear;overflow-wrap:anywhere}
   .verses p small{font-size:.72em;color:inherit;white-space:normal;font-weight:450}
   .verses p.on,.verses.plain p{color:#fff}
-  .verses p.on{transform:translateX(3px);text-shadow:0 2px 15px #101f4150}
+  .verses p.on small{color:#ffffffcd}
+  .verses .word{white-space:pre-wrap}
+  @supports ((background-clip:text) or (-webkit-background-clip:text)){
+    .verses .on .word{
+      --edge:calc(var(--word-progress,0%) * 1.16);
+      background:linear-gradient(90deg,#fff calc(var(--edge) - 16%),#ffffff85 var(--edge));
+      background-clip:text;-webkit-background-clip:text;color:transparent;-webkit-text-fill-color:transparent
+    }
+  }
+  @media(forced-colors:active){.verses .on .word{background:none;color:CanvasText;-webkit-text-fill-color:currentColor}}
   .lyric .bottom{padding:0 17px;min-height:49px;justify-content:space-between}
   .lyric .bottom button{display:flex;width:auto;gap:6px;font-size:12px;min-height:34px;padding:0 7px}
   .lyric button:hover{background:#ffffff18}
@@ -848,16 +913,29 @@ footer{min-height:56px;flex-wrap:nowrap}
         if(action==="translate"){this.originalOnly=!this.originalOnly;this.renderLines();}
       });
       this.focusChanged=()=>this.follow(true);
+      this.tick=()=>this.follow();
+      this.reduced=window.matchMedia("(prefers-reduced-motion: reduce)");
+      this.observer=new IntersectionObserver(([entry])=>{
+        this.offscreen=!entry.isIntersecting;
+        this.follow(true);
+      });
+      this.resize=new ResizeObserver(()=>this.follow(true));
     }
     setConfig(config){this.cfg=config;this.hero=null;this.sync();}
     set hass(hass){this.h=hass;this.sync();}
     connectedCallback(){
       document.addEventListener("visibilitychange",this.focusChanged);
+      this.reduced.addEventListener("change",this.focusChanged);
+      this.observer.observe(this);
+      this.resize.observe(this);
       this.sync();
     }
     disconnectedCallback(){
       document.removeEventListener("visibilitychange",this.focusChanged);
-      clearTimeout(this.next);clearTimeout(this.retry);
+      this.reduced.removeEventListener("change",this.focusChanged);
+      this.observer.disconnect();
+      this.resize.disconnect();
+      this.stopTick();clearTimeout(this.retry);
       this.generation++;this.key=null;
     }
     get(q){return this.shadowRoot.querySelector(q);}
@@ -871,7 +949,10 @@ footer{min-height:56px;flex-wrap:nowrap}
           <div class="flex now"></div><div class="verses" tabindex="0"></div>
           <div class="flex bottom"><small></small><button data-action="follow" hidden>${icon("crosshairs-gps")}${t("回到当前","Follow")}</button>
           <button data-action="translate" hidden>${t("译文","Translation")}</button>${btn("refresh","refresh",t("重读歌词","Reload lyrics"))}</div></ha-card>`;
-        const pause=()=>{if(this.timed){this.manual=true;this.get("[data-action=follow]").hidden=false;}};
+        const pause=event=>{
+          if(event.type==="keydown"&&!["ArrowDown","ArrowUp","PageDown","PageUp","Home","End"].includes(event.key))return;
+          if(this.timed){this.motion=null;this.manual=true;this.get("[data-action=follow]").hidden=false;}
+        };
         for(const event of ["wheel","touchmove","keydown"])this.get(".verses").addEventListener(event,pause,{passive:true});
       }
       const mode=backgroundMode(this.cfg.background);
@@ -892,11 +973,29 @@ footer{min-height:56px;flex-wrap:nowrap}
         const changed=this.track!==id || this.entity!==entity;
         this.key=key;this.track=id;this.entity=entity;
         this.attempt=0;
-        if(changed){clearTimeout(this.next);this.lines=[];this.manual=false;this.timed=false;this.get("[data-action=follow]").hidden=true;this.get("[data-action=translate]").hidden=true;}
+        if(changed){
+          this.stopTick();
+          this.clock=null;this.sample=null;this.motion=null;this.index=-1;
+          this.lines=[];this.manual=false;this.timed=false;
+          this.get("[data-action=follow]").hidden=true;
+          this.get("[data-action=translate]").hidden=true;
+        }
         this.load();
       }
       const clock=[a.media_position,a.media_position_updated_at,s?.state].join("|");
-      if(this.clock!==clock){this.clock=clock;this.follow();}
+      if(this.clock!==clock){
+        this.clock=clock;
+        const now=performance.now(),stamp=Date.parse(a.media_position_updated_at);
+        const playing=s?.state==="playing";
+        const age=playing&&Number.isFinite(stamp)?Math.max(0,(Date.now()-stamp)/1000):0;
+        const at=(Number(a.media_position)||0)+age,prev=this.sample;
+        const predicted=prev?this.position(now):at;
+        const jump=Math.abs(predicted-at)>.4;
+        // Ignore small backward jitter from HA samples, but seek and pause immediately.
+        const position=playing&&prev?.playing&&!jump?Math.max(at,predicted):at;
+        this.sample={now,position,playing};
+        this.follow(jump);
+      }
     }
     async load(){
       const seq=++this.generation,t=this.t;
@@ -910,20 +1009,17 @@ footer{min-height:56px;flex-wrap:nowrap}
         if(seq!==this.generation)return;
         const doc=data.response?.[this.entity];
         if(!doc || doc.track_id!==this.track)throw Error("Track changed");
-        const base=doc.lines?.length?doc.lines:parseLines(doc.text);
-        if(!base.length){
+        const rows=lyricRows(doc);
+        if(!rows.length){
           if(!this.lines.length)message(t("暂无歌词","No lyrics available"));
           return;
         }
-        const translations=parseLines(doc.translation);
-        const timed=base[0].time!=null;
-        const byTime=new Map(translations.filter(row=>row.time!=null).map(row=>[Math.round(row.time*100),row.text]));
-        const rows=base.map((row,i)=>({...row,sub:(row.time!=null && byTime.get(Math.round(row.time*100))) ||
-          (translations.length===base.length?translations[i]?.text:null)}));
-        this.offset=(Number(doc.offset_ms)||0)/1000;
+        const offset=(Number(doc.offset_ms)||0)/1000;
+        const shifted=this.offset!==offset;
+        this.offset=offset;
         if(JSON.stringify(rows)!==JSON.stringify(this.lines)){
-          this.lines=rows;this.timed=timed;this.renderLines();
-        }else this.follow();
+          this.lines=rows;this.timed=rows[0].time!=null;this.renderLines();
+        }else this.follow(shifted);
       }catch{
         if(seq!==this.generation)return;
         if(!this.lines.length)message(t("暂时无法读取歌词","Unable to load lyrics"));
@@ -935,35 +1031,83 @@ footer{min-height:56px;flex-wrap:nowrap}
       this.get("[data-action=translate]").hidden=!this.lines.some(r=>r.sub);
       this.get("[data-action=translate]").setAttribute("aria-pressed",String(!this.originalOnly));
       box.classList.toggle("plain",!this.timed);
-      box.innerHTML=this.lines.map(row=>`<p>${esc(row.text)}${!this.originalOnly&&row.sub?"<small>"+esc(row.sub)+"</small>":""}</p>`).join("");
+      box.innerHTML=this.lines.map(row=>{
+        const main=row.words?.length
+          ?row.words.map(word=>'<span class="word">'+esc(word.text)+'</span>').join("")
+          :esc(row.text);
+        return "<p>"+main+(!this.originalOnly&&row.sub?"<small>"+esc(row.sub)+"</small>":"")+"</p>";
+      }).join("");
       this.index=-1;
       this.follow(true);
     }
-    follow(force=false){
+    position(now){
+      const s=this.sample;
+      return s.position+(s.playing?Math.max(0,now-s.now)/1000:0);
+    }
+    stopTick(){
       clearTimeout(this.next);
-      if(!this.timed || !this.lines.length || document.hidden || !this.isConnected)return;
-      const s=this.h.states[this.entity],a=s?.attributes;
-      if(!a)return;
-      const playing=s.state==="playing";
-      const elapsed=playing?Math.max(0,(Date.now()-Date.parse(a.media_position_updated_at))/1000)||0:0;
-      const at=(Number(a.media_position)||0)+elapsed-this.offset;
+      cancelAnimationFrame(this.frame);
+    }
+    follow(force=false){
+      this.stopTick();
+      if(!this.sample||!this.timed||!this.lines.length||document.hidden||this.offscreen||!this.isConnected)return;
+      const now=performance.now(),at=this.position(now)-this.offset;
+      const animate=this.sample.playing&&!this.reduced.matches;
       let lo=0,hi=this.lines.length;
       while(lo<hi){const mid=(lo+hi)>>1;if(this.lines[mid].time<=at)lo=mid+1;else hi=mid;}
-      const index=lo-1,box=this.get(".verses");
+      const index=lo-1,box=this.get(".verses"),row=this.lines[index];
       if(index!==this.index||force){
-        box.children[this.index]?.classList.remove("on");
-        box.children[index]?.classList.add("on");
+        const previous=box.children[this.index],active=box.children[index];
+        previous?.classList.remove("on");
+        previous?.removeAttribute("aria-current");
+        active?.classList.add("on");
+        active?.setAttribute("aria-current","true");
         this.index=index;
         this.get("[data-action=follow]").hidden=!this.manual;
-        const line=box.children[Math.max(index,0)];
-        if(line&&!this.manual)box.scrollTo({top:line.offsetTop+line.offsetHeight/2-box.clientHeight/2,
-          behavior:force||window.matchMedia("(prefers-reduced-motion: reduce)").matches?"instant":"smooth"});
+        const line=active||box.children[0];
+        this.motion=null;
+        if(line&&!this.manual){
+          const from=box.scrollTop;
+          const to=Math.max(0,Math.min(box.scrollHeight-box.clientHeight,
+            line.offsetTop+line.offsetHeight/2-box.clientHeight/2));
+          if(!row||!animate||force||Math.abs(to-from)<1)box.scrollTop=to;
+          else {
+            const duration=Math.min(.36,(this.lines[lo]?.time??Infinity)-row.time);
+            this.motion={from,to,at:row.time,duration};
+          }
+        }
       }
-      if(playing && Number.isFinite(Date.parse(a.media_position_updated_at)) && lo<this.lines.length)
-        this.next=setTimeout(()=>this.follow(),Math.max(50,Math.ceil((this.lines[lo].time-at)*1000)));
+      let next=this.lines[lo]?.time??Infinity;
+      if(this.motion){
+        const {from,to,at:start,duration}=this.motion;
+        const fraction=Math.min(1,Math.max(0,(at-start)/duration));
+        box.scrollTop=from+(to-from)*fraction;
+        if(fraction===1)this.motion=null;
+      }
+      let sweeping=false;
+      if(row?.words?.length){
+        const parts=box.children[index].children;
+        for(let i=0;i<row.words.length;i++){
+          const word=row.words[i];
+          let progress=0;
+          if(at<word.time)next=Math.min(next,word.time);
+          else if(word.duration>0 && at<word.time+word.duration){
+            if(this.reduced.matches)progress=1;
+            else {progress=(at-word.time)/word.duration;sweeping=true;}
+          }else progress=1;
+          if(parts[i].progress!==progress){
+            parts[i].progress=progress;
+            parts[i].style.setProperty("--word-progress",progress*100+"%");
+          }
+        }
+      }
+      if(!this.sample.playing)return;
+      // One local clock. No per-word service calls or frame work between words.
+      if(this.motion||sweeping)this.frame=requestAnimationFrame(this.tick);
+      else if(Number.isFinite(next))this.next=setTimeout(this.tick,Math.max(1,Math.ceil((next-at)*1000)));
     }
   }
   customElements.define("rmusic-lyrics-card",RMusicLyricsCard);
   window.customCards.push({type:"rmusic-lyrics-card",name:"R-Music · 同步歌词",preview:true,
-    description:"随设备显示当前歌词和译文 / Synchronized lyrics"});
+    description:"逐字扫光、线性滚动与译文 / Word-synced lyrics and translations"});
 })();

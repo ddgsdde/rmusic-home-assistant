@@ -10,6 +10,23 @@ from .api import CoreError
 from .const import DOMAIN
 
 
+def progress_changed(zone, delta):
+    """Publish seeks promptly, retaining the normal eight-second progress cadence."""
+    status = zone.get("status")
+    if delta.get("status", status) != status:
+        return True
+    if "position" not in delta:
+        return False
+    distance = delta["position"] - zone.get("position", 0)
+    if abs(distance) >= 8 or status != "playing":
+        return distance != 0
+    before, after = zone.get("updated_at"), delta.get("updated_at")
+    if not before or not after or after < before:
+        return False
+    elapsed = (after - before) / (1000 if after > 1e11 else 1)
+    return abs(distance - elapsed) >= 0.45
+
+
 class Hub(DataUpdateCoordinator):
     def __init__(self, hass, entry, api):
         super().__init__(
@@ -79,11 +96,7 @@ class Hub(DataUpdateCoordinator):
                                 for k in ("status", "position", "updated_at")
                                 if k in payload
                             }
-                            if (
-                                z.get("status") != delta.get("status", z.get("status"))
-                                or abs(delta.get("position", 0) - z.get("position", 0))
-                                >= 8
-                            ):
+                            if progress_changed(z, delta):
                                 self.async_set_updated_data(
                                     {**self.data, zid: {**z, **delta}}
                                 )
