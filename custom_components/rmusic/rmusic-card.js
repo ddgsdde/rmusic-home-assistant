@@ -875,21 +875,31 @@ footer{min-height:56px;flex-wrap:nowrap}
   .lyric .now b{font-size:16px}
   .lyric small{color:#ffffffb8}
   .lyric .now button{background:#ffffff1a;border-radius:50%;width:36px;height:36px}
-  .verses{flex:1;min-height:0;overflow:auto;scrollbar-width:none;overscroll-behavior:contain;overflow-anchor:none;position:relative;padding:136px 22px;mask-image:linear-gradient(transparent,#000 17%,#000 82%,transparent)}
-  .verses.plain{padding:30px 22px}
-  .verses p{color:#ffffff92;font-weight:600;font-size:clamp(17px,5.2cqi,22px);line-height:1.45;padding:10px 0;margin:0;transition:color .24s linear;overflow-wrap:anywhere}
-  .verses p small{font-size:.72em;color:inherit;white-space:normal;font-weight:450}
-  .verses p.on,.verses.plain p{color:#fff}
-  .verses p.on small{color:#ffffffcd}
+  .verses{flex:1;min-height:0;overflow:auto;scrollbar-width:none;overscroll-behavior:contain;overflow-anchor:none;position:relative;padding:0 22px;mask-image:linear-gradient(transparent,#000 13%,#000 84%,transparent);--sung:color-mix(in srgb,var(--accent) 62%,#fff);--ease:cubic-bezier(.22,1,.36,1)}
+  .verses:not(.plain)::before,.verses:not(.plain)::after{content:"";display:block;height:40%}
+  .verses:not(.plain)::after{height:60%}
+  .verses p{color:#fff;font-weight:650;font-size:clamp(17px,5.2cqi,22px);line-height:1.5;margin:0;overflow-wrap:anywhere;transform-origin:left center;
+    opacity:.30;transform:scale(.95);filter:blur(.65px);
+    transition:opacity .48s var(--ease),transform .52s var(--ease),filter .46s var(--ease)}
+  .verses p+p{margin-top:16px}
+  .verses p.near{opacity:.52;transform:scale(.97);filter:blur(.2px)}
+  .verses p.past{opacity:.25}
+  .verses p.past.near{opacity:.44}
+  .verses p.on{opacity:1;transform:scale(1.02);filter:none}
+  .verses p small{display:block;font-size:.62em;line-height:1.6;margin-top:4px;color:#ffffffbd;white-space:normal;font-weight:450}
+  .verses.plain{padding-block:24px}
+  .verses.plain p{opacity:1;transform:none;filter:none}
   .verses .word{white-space:pre-wrap}
+  .verses .past .word{color:var(--sung)}
   @supports ((background-clip:text) or (-webkit-background-clip:text)){
     .verses .on .word{
       --edge:calc(var(--word-progress,0%) * 1.16);
-      background:linear-gradient(90deg,#fff calc(var(--edge) - 16%),#ffffff85 var(--edge));
+      background:linear-gradient(90deg,var(--sung) calc(var(--edge) - 16%),#fff var(--edge));
       background-clip:text;-webkit-background-clip:text;color:transparent;-webkit-text-fill-color:transparent
     }
   }
-  @media(forced-colors:active){.verses .on .word{background:none;color:CanvasText;-webkit-text-fill-color:currentColor}}
+  @media(prefers-reduced-motion:reduce){.verses p[class],.verses p{transform:none;filter:none;transition:none}}
+  @media(forced-colors:active){.verses .on .word,.verses .past .word{background:none;color:CanvasText;-webkit-text-fill-color:currentColor}}
   .lyric .bottom{padding:0 17px;min-height:49px;justify-content:space-between}
   .lyric .bottom button{display:flex;width:auto;gap:6px;font-size:12px;min-height:34px;padding:0 7px}
   .lyric button:hover{background:#ffffff18}
@@ -1038,6 +1048,7 @@ footer{min-height:56px;flex-wrap:nowrap}
         return "<p>"+main+(!this.originalOnly&&row.sub?"<small>"+esc(row.sub)+"</small>":"")+"</p>";
       }).join("");
       this.index=-1;
+      this.motion=null;
       this.follow(true);
     }
     position(now){
@@ -1057,32 +1068,46 @@ footer{min-height:56px;flex-wrap:nowrap}
       while(lo<hi){const mid=(lo+hi)>>1;if(this.lines[mid].time<=at)lo=mid+1;else hi=mid;}
       const index=lo-1,box=this.get(".verses"),row=this.lines[index];
       if(index!==this.index||force){
-        const previous=box.children[this.index],active=box.children[index];
-        previous?.classList.remove("on");
-        previous?.removeAttribute("aria-current");
-        active?.classList.add("on");
-        active?.setAttribute("aria-current","true");
+        // Touch only rows whose state changes, including every crossed row on seek.
+        const first=Math.max(0,Math.min(this.index,index)-1);
+        const last=Math.min(this.lines.length-1,Math.max(this.index,index)+1);
+        for(let i=first;i<=last;i++){
+          const el=box.children[i];
+          el.classList.toggle("on",i===index);
+          el.classList.toggle("past",i<index);
+          el.classList.toggle("near",index>=0&&Math.abs(i-index)===1);
+          if(i===index)el.setAttribute("aria-current","true");
+          else el.removeAttribute("aria-current");
+        }
+        const initial=this.index<0;
         this.index=index;
         this.get("[data-action=follow]").hidden=!this.manual;
-        const line=active||box.children[0];
-        this.motion=null;
-        if(line&&!this.manual){
+        const line=box.children[index]||box.children[0];
+        if(this.manual)this.motion=null;
+        else if(line){
           const from=box.scrollTop;
-          const to=Math.max(0,Math.min(box.scrollHeight-box.clientHeight,
-            line.offsetTop+line.offsetHeight/2-box.clientHeight/2));
-          if(!row||!animate||force||Math.abs(to-from)<1)box.scrollTop=to;
-          else {
-            const duration=Math.min(.36,(this.lines[lo]?.time??Infinity)-row.time);
-            this.motion={from,to,at:row.time,duration};
-          }
+          const target=Math.max(0,Math.min(box.scrollHeight-box.clientHeight,
+            line.offsetTop-(box.clientHeight-line.offsetHeight)*.4));
+          if(initial||!row||!animate||force){
+            this.motion=null;
+            box.scrollTop=target;
+          }else if(this.motion)this.motion.target=target;
+          else if(Math.abs(target-from)>=.5)this.motion={position:from,target,velocity:0,time:now};
         }
       }
       let next=this.lines[lo]?.time??Infinity;
       if(this.motion){
-        const {from,to,at:start,duration}=this.motion;
-        const fraction=Math.min(1,Math.max(0,(at-start)/duration));
-        box.scrollTop=from+(to-from)*fraction;
-        if(fraction===1)this.motion=null;
+        // Same 6.4/s critically damped scroll as the Web record stage. Only
+        // vertical motion is eased. The horizontal sweep follows cue time.
+        const m=this.motion,dt=Math.max(0,Math.min(.05,(now-m.time)/1000));
+        const distance=m.position-m.target,rate=6.4;
+        const decay=Math.exp(-rate*dt),slope=m.velocity+rate*distance;
+        m.time=now;
+        m.position=m.target+(distance+slope*dt)*decay;
+        m.velocity=(m.velocity-rate*slope*dt)*decay;
+        const settled=!animate||Math.abs(m.position-m.target)<.35&&Math.abs(m.velocity)<4;
+        box.scrollTop=settled?m.target:m.position;
+        if(settled)this.motion=null;
       }
       let sweeping=false;
       if(row?.words?.length){
@@ -1109,5 +1134,5 @@ footer{min-height:56px;flex-wrap:nowrap}
   }
   customElements.define("rmusic-lyrics-card",RMusicLyricsCard);
   window.customCards.push({type:"rmusic-lyrics-card",name:"R-Music · 同步歌词",preview:true,
-    description:"逐字扫光、线性滚动与译文 / Word-synced lyrics and translations"});
+    description:"唱片舞台逐字扫光、同步滚动与译文 / Word-synced lyrics and translations"});
 })();
